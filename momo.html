@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>視覺訓練 - 專業音訊版</title>
+    <style>
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; background: #000; overflow: hidden; touch-action: none; font-family: -apple-system, sans-serif; }
+        #start-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.98); z-index: 9999; display: flex; flex-direction: column; justify-content: center; align-items: center; color: white; text-align: center;}
+        #start-btn { padding: 30px 60px; font-size: 35px; cursor: pointer; background: #28a745; color: white; border: none; border-radius: 20px; transition: 0.3s; }
+        #start-btn:disabled { background: #666; cursor: not-allowed; }
+        
+        #target-container { position: absolute; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; transform-origin: center center; -webkit-user-select: none; }
+        #target-img { background-size: contain; background-repeat: no-repeat; background-position: center; width: 100%; height: 100%; pointer-events: none; }
+
+        @keyframes butterfly-pulse { 0% { transform: scale(1); } 100% { transform: scale(1.1); } }
+        .pulsing { animation: butterfly-pulse 0.8s ease-in-out infinite alternate; }
+
+        #dwell-bar-container { position: absolute; bottom: -30px; width: 100%; height: 20px; background: rgba(255,255,255,0.3); border-radius: 10px; overflow: hidden; display: none; }
+        #dwell-bar-fill { width: 0%; height: 100%; background: #FFFF00; }
+
+        #settings-btn { position: fixed; top: 20px; left: 20px; z-index: 100; background: rgba(255,255,255,0.2); color: white; border: 1px solid #fff; padding: 15px 25px; border-radius: 12px; font-size: 20px; }
+        #settings-panel { position: fixed; top: 0; left: 0; width: 360px; max-width: 90vw; height: 100dvh; background: #1a1a1a; color: white; padding: 30px 20px; z-index: 1000; display: none; overflow-y: auto; box-sizing: border-box; }
+
+        .setting-item { margin-bottom: 25px; border-bottom: 1px solid #333; padding-bottom: 15px; }
+        label { display: block; margin-bottom: 10px; font-size: 20px; color: #00FFCC; }
+        input[type="range"] { width: 100%; height: 40px; }
+        
+        .checkbox-group { display: flex; flex-direction: column; gap: 15px; }
+        .checkbox-item { display: flex; align-items: center; font-size: 20px; }
+        .checkbox-item input { width: 30px; height: 30px; margin-right: 15px; }
+
+        .btn-group { display: flex; flex-direction: column; gap: 15px; }
+        #save-settings { width: 100%; padding: 20px; background: #28a745; color: white; border: none; border-radius: 15px; font-size: 22px; }
+        #exit-settings { width: 100%; padding: 15px; background: #666; color: white; border: none; border-radius: 15px; font-size: 18px; }
+
+        #counter { position: fixed; top: 20px; right: 30px; color: #FFFF00; font-size: 35px; font-weight: bold; pointer-events: none; z-index: 50; }
+        #fw-canvas { position: fixed; top:0; left:0; pointer-events: none; z-index: 90; }
+    </style>
+</head>
+<body>
+
+    <div id="start-overlay">
+        <h1 style="margin-bottom:20px;">視覺注視訓練</h1>
+        <p style="color:#ffcc00; font-size:18px; margin-bottom:40px;">請確保 iPad 側邊開關沒有靜音</p>
+        <button id="start-btn">點擊載入並開始</button>
+    </div>
+
+    <button id="settings-btn">⚙️ 設定</button>
+    <div id="counter">進度: 0 / 5</div>
+
+    <div id="settings-panel">
+        <h2 style="margin-top:0;">教學設定</h2>
+        <div class="setting-item">
+            <label>圖片大小: <span id="size-val">250</span>px</label>
+            <input type="range" id="size-slider" min="150" max="500" value="250">
+        </div>
+        <div class="setting-item">
+            <label>⌛ 注視變身時間: <span id="dwell-val">1.0</span> 秒</label>
+            <input type="range" id="dwell-slider" min="0.5" max="3" step="0.5" value="1.0">
+        </div>
+        <div class="setting-item">
+            <label>🦋 蝴蝶展示時間: <span id="btimer-val">4.0</span> 秒</label>
+            <input type="range" id="btimer-slider" min="3" max="15" step="1" value="4">
+        </div>
+        <div class="setting-item">
+            <label>🐢 移動速度: <span id="speed-val">15</span> 秒</label>
+            <input type="range" id="speed-slider" min="5" max="45" step="5" value="15">
+        </div>
+        <div class="setting-item">
+            <label>🛤️ 移動路線 (隨機雙向)</label>
+            <div class="checkbox-group">
+                <label class="checkbox-item"><input type="checkbox" class="path-opt" value="h" checked> 橫向 (左↔右)</label>
+                <label class="checkbox-item"><input type="checkbox" class="path-opt" value="v" checked> 縱向 (上↔下)</label>
+                <label class="checkbox-item"><input type="checkbox" class="path-opt" value="d" checked> 斜向 (對角線)</label>
+            </div>
+        </div>
+        <div class="btn-group">
+            <button id="save-settings">儲存並重新開始</button>
+            <button id="exit-settings">返回遊戲</button>
+        </div>
+        <div style="height: 40px;"></div>
+    </div>
+
+    <div id="target-container">
+        <div id="target-img"></div>
+        <div id="dwell-bar-container"><div id="dwell-bar-fill"></div></div>
+    </div>
+
+    <canvas id="fw-canvas"></canvas>
+
+    <script>
+        // --- 專業音效引擎 (Web Audio API 記憶體播放法) ---
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        let audioCtx = null;
+        let soundBuffers = {};
+
+        // 讀取 MP3 檔案到記憶體中
+        async function loadAudioFile(url, key) {
+            try {
+                const response = await fetch(url);
+                if (!response.ok) throw new Error("File not found");
+                const arrayBuffer = await response.arrayBuffer();
+                const audioBuffer = await new Promise((resolve, reject) => {
+                    audioCtx.decodeAudioData(arrayBuffer, resolve, reject);
+                });
+                soundBuffers[key] = audioBuffer;
+                console.log(key + " 載入成功");
+            } catch (error) {
+                console.error(`音效 ${url} 載入失敗，請確認檔案名稱和路徑是否正確!`, error);
+            }
+        }
+
+        // 觸發播放 (零延遲)
+        function playBufferSound(key) {
+            if (!audioCtx || !soundBuffers[key]) return;
+            // 每次播放前檢查，如果被 iOS 休眠就喚醒
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            
+            const source = audioCtx.createBufferSource();
+            source.buffer = soundBuffers[key];
+            source.connect(audioCtx.destination);
+            source.start(0);
+        }
+
+        // --- 遊戲邏輯 ---
+        const container = document.getElementById('target-container');
+        const img = document.getElementById('target-img');
+        const dwellBar = document.getElementById('dwell-bar-container');
+        const dwellFill = document.getElementById('dwell-bar-fill');
+
+        let score = 0;
+        let isTransforming = false; 
+        let config = { size: 250, speed: 15, dwell: 1.0, butterflyTime: 4.0, paths: ['h', 'v', 'd'] };
+        let dwellInterval = null;
+        let watchdogTimer = null;
+
+        // UI 連動
+        document.getElementById('size-slider').oninput = function() { document.getElementById('size-val').innerText = this.value; };
+        document.getElementById('dwell-slider').oninput = function() { document.getElementById('dwell-val').innerText = parseFloat(this.value).toFixed(1); };
+        document.getElementById('btimer-slider').oninput = function() { document.getElementById('btimer-val').innerText = parseFloat(this.value).toFixed(1); };
+        document.getElementById('speed-slider').oninput = function() { document.getElementById('speed-val').innerText = this.value; };
+
+        // 啟動按鈕
+        document.getElementById('start-btn').onclick = async function() {
+            // 1. 建立並解鎖 AudioContext
+            if (!audioCtx) audioCtx = new AudioContext();
+            audioCtx.resume();
+            
+            this.innerText = "音效載入中...";
+            this.disabled = true;
+
+            // 2. 讀取使用者的 MP3 檔案
+            await Promise.all([
+                loadAudioFile('magic.mp3', 'magic'),
+                loadAudioFile('handsup.mp3', 'handsup')
+            ]);
+
+            document.getElementById('start-overlay').style.display = 'none';
+            startNextRound();
+        };
+
+        // 雙向隨機路徑發射毛毛蟲
+        function startNextRound() {
+            if (watchdogTimer) clearTimeout(watchdogTimer);
+            isTransforming = false;
+            
+            img.style.backgroundImage = "url('momo.png')";
+            img.classList.remove('pulsing');
+            container.style.width = config.size + 'px';
+            container.style.height = config.size + 'px';
+            container.style.transform = 'scale(1)';
+            container.style.zIndex = 10;
+            dwellBar.style.display = 'none';
+            dwellFill.style.width = '0%';
+
+            const vw = window.innerWidth - config.size;
+            const vh = window.innerHeight - config.size;
+            const mode = config.paths[Math.floor(Math.random() * config.paths.length)];
+            const isReverse = Math.random() > 0.5; 
+
+            let sx, sy, ex, ey;
+            if(mode === 'h') { 
+                sy = ey = Math.random() * vh; 
+                sx = isReverse ? window.innerWidth + 100 : -config.size - 100;
+                ex = isReverse ? -config.size - 100 : window.innerWidth + 100;
+            }
+            else if(mode === 'v') { 
+                sx = ex = Math.random() * vw; 
+                sy = isReverse ? window.innerHeight + 100 : -config.size - 100;
+                ey = isReverse ? -config.size - 100 : window.innerHeight + 100;
+            }
+            else { 
+                if(isReverse) { sx = vw + 100; sy = -100; ex = -100; ey = vh + 100; } 
+                else { sx = -100; sy = -100; ex = vw + 100; ey = vh + 100; }
+            }
+
+            container.style.transition = 'none';
+            container.style.left = sx + 'px';
+            container.style.top = sy + 'px';
+            
+            setTimeout(() => {
+                if(isTransforming) return;
+                container.style.transition = `left ${config.speed}s linear, top ${config.speed}s linear`;
+                container.style.left = ex + 'px';
+                container.style.top = ey + 'px';
+                watchdogTimer = setTimeout(() => { if (!isTransforming) startNextRound(); }, (config.speed * 1000) + 1000);
+            }, 100);
+        }
+
+        // 觸控與注視判斷
+        function handleStart() {
+            if (isTransforming) return;
+            // 觸控時確保音訊管線保持開啟
+            if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+
+            dwellBar.style.display = 'block';
+            let start = Date.now();
+            clearInterval(dwellInterval);
+            dwellInterval = setInterval(() => {
+                let elapsed = Date.now() - start;
+                let percent = (elapsed / (config.dwell * 1000)) * 100;
+                dwellFill.style.width = Math.min(percent, 100) + '%';
+                if (elapsed >= config.dwell * 1000) { clearInterval(dwellInterval); doTransform(); }
+            }, 50);
+        }
+
+        container.onpointerdown = (e) => { e.preventDefault(); handleStart(); };
+        container.onpointerup = () => { clearInterval(dwellInterval); if(!isTransforming) { dwellBar.style.display='none'; dwellFill.style.width='0%'; } };
+        container.onpointerleave = container.onpointerup;
+
+        // 變身蝴蝶
+        function doTransform() {
+            if (isTransforming) return;
+            isTransforming = true;
+            if (watchdogTimer) clearTimeout(watchdogTimer);
+
+            const rect = container.getBoundingClientRect();
+            container.style.transition = 'none';
+            container.style.left = rect.left + 'px';
+            container.style.top = rect.top + 'px';
+
+            img.style.backgroundImage = "url('butterfly.gif')";
+            playBufferSound('magic'); // 播放老師的 magic.mp3
+
+            const minScreen = Math.min(window.innerWidth, window.innerHeight);
+            const scale = (minScreen * 0.85) / config.size;
+            const cx = (window.innerWidth - config.size) / 2;
+            const cy = (window.innerHeight - config.size) / 2;
+
+            setTimeout(() => {
+                container.style.transition = 'all 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275)';
+                container.style.zIndex = 999;
+                container.style.left = cx + 'px';
+                container.style.top = cy + 'px';
+                container.style.transform = `scale(${scale})`;
+                setTimeout(() => { if(isTransforming) img.classList.add('pulsing'); }, 800);
+            }, 50);
+
+            score++;
+            document.getElementById('counter').innerText = `進度: ${score} / 5`;
+            setTimeout(() => { if (score >= 5) triggerCelebration(); else startNextRound(); }, config.butterflyTime * 1000); 
+        }
+
+        // 面板與儲存
+        document.getElementById('settings-btn').onclick = () => { document.getElementById('settings-panel').style.display = 'block'; };
+        document.getElementById('exit-settings').onclick = () => { document.getElementById('settings-panel').style.display = 'none'; };
+        document.getElementById('save-settings').onclick = () => {
+            config.size = parseInt(document.getElementById('size-slider').value);
+            config.speed = parseInt(document.getElementById('speed-slider').value);
+            config.dwell = parseFloat(document.getElementById('dwell-slider').value);
+            config.butterflyTime = parseFloat(document.getElementById('btimer-slider').value);
+            const opts = document.querySelectorAll('.path-opt:checked');
+            config.paths = Array.from(opts).map(o => o.value);
+            if(config.paths.length === 0) config.paths = ['h'];
+            document.getElementById('settings-panel').style.display = 'none';
+            score = 0; document.getElementById('counter').innerText = `進度: 0 / 5`;
+            startNextRound();
+        };
+
+        // 慶祝效果
+        function triggerCelebration() {
+            const canvas = document.getElementById('fw-canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            
+            playBufferSound('handsup'); // 播放老師的 handsup.mp3
+
+            let particles = [];
+            for(let i=0; i<150; i++) {
+                particles.push({ x: canvas.width/2, y: canvas.height/2, vx: (Math.random()-0.5)*20, vy: (Math.random()-0.5)*20, c: `hsl(${Math.random()*360},100%,50%)` });
+            }
+            let timer = setInterval(() => {
+                ctx.fillStyle = 'rgba(0,0,0,0.15)';
+                ctx.fillRect(0,0,canvas.width,canvas.height);
+                particles.forEach(p => { p.x += p.vx; p.y += p.vy; p.vy += 0.2; ctx.fillStyle = p.c; ctx.beginPath(); ctx.arc(p.x, p.y, 6, 0, 7); ctx.fill(); });
+            }, 30);
+            setTimeout(() => { clearInterval(timer); ctx.clearRect(0,0,canvas.width,canvas.height); score = 0; document.getElementById('counter').innerText = `進度: 0 / 5`; startNextRound(); }, 10000); 
+        }
+    </script>
+</body>
+</html>
